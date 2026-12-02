@@ -36,6 +36,14 @@ const MOOD = [
   { id: 5, label: 'ごきげん' }, { id: 4, label: 'のんびり' }, { id: 3, label: 'ふつう' },
   { id: 2, label: 'そわそわ' }, { id: 1, label: 'しょんぼり' },
 ];
+const DIARY_MOOD = [
+  { id: 5, label: 'とてもごきげん' }, { id: 4, label: 'ごきげん' },
+  { id: 3, label: 'いつも通り' }, { id: 2, label: '少し気になる' }, { id: 0, label: 'わからない・未判定' },
+];
+const HEALTH = [
+  { id: 3, label: 'いつも通り' }, { id: 2, label: '少し気になる' },
+  { id: 1, label: '体調が心配' }, { id: 0, label: 'わからない・未判定' },
+];
 const PHOTO_LABELS = ['フロップ', '香箱座り', '伸び寝', '立ち上がり', '食べている', '毛づくろい', 'その他'];
 const ALL_SIGNS = SIGN_GROUPS.flatMap(g => g.signs.map(s => ({ ...s, group: g.key, positive: g.positive })));
 
@@ -85,7 +93,7 @@ const db = {
       const tx = d.transaction(store, mode);
       const result = fn(tx.objectStore(store));
       tx.oncomplete = () => resolve(result && 'result' in result ? result.result : undefined);
-      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
     });
   },
   get: (store, key) => db.run(store, 'readonly', s => s.get(key)),
@@ -112,23 +120,32 @@ let settings = loadSettings();
 let currentDate = todayStr();
 let entry = null;
 let climateToday = null;
-let chartRange = 14;
+let chartRange = 7;
 
 const $ = id => document.getElementById(id);
 const blankEntry = date => ({
   date, signs: {}, sleep: '', appetite: '', poop: '', weight: null, nightMotion: null,
-  events: [], mood: null, temp: null, hum: null, memo: '', updatedAt: null,
+  events: [], mood: null, diaryMood: null, health: null, exercise: null, dailyObservation: null,
+  temp: null, hum: null, memo: '', updatedAt: null,
 });
 const numOrNull = v => (v === '' || v == null || Number.isNaN(Number(v)) ? null : Number(v));
 
 // ===== きょうの画面 =====
+let dayLoad = 0;
 async function loadDay(date) {
+  const request = ++dayLoad;
+  const [saved, climate] = await Promise.all([db.get('entries', date), db.get('climate', date)]);
+  if (request !== dayLoad) return;
+  if (currentDate !== date) {
+    closeObservation();
+    $('saved-msg').textContent = '';
+  }
   currentDate = date;
   $('entry-date').value = date;
-  entry = { ...blankEntry(date), ...(await db.get('entries', date)) };
-  climateToday = await db.get('climate', date);
+  entry = { ...blankEntry(date), ...saved };
+  climateToday = climate;
   renderToday();
-  renderPhotos();
+  await renderPhotos();
 }
 
 function chipRow(el, options, isOn, onPick) {
@@ -160,7 +177,17 @@ function renderToday() {
   chipRow($('sleep-chips'), SLEEP, o => entry.sleep === o.id, o => { entry.sleep = entry.sleep === o.id ? '' : o.id; changed(); });
   chipRow($('appetite-chips'), APPETITE, o => entry.appetite === o.id, o => { entry.appetite = entry.appetite === o.id ? '' : o.id; changed(); });
   chipRow($('poop-chips'), POOP, o => entry.poop === o.id, o => { entry.poop = entry.poop === o.id ? '' : o.id; changed(); });
-  chipRow($('mood-chips'), MOOD, o => entry.mood === o.id, o => { entry.mood = entry.mood === o.id ? null : o.id; changed(); });
+  chipRow($('mood-chips'), DIARY_MOOD, o => entry.diaryMood === o.id, o => {
+    entry.diaryMood = entry.diaryMood === o.id ? null : o.id;
+    changed();
+  });
+  chipRow($('health-chips'), HEALTH, o => entry.health === o.id, o => {
+    entry.health = entry.health === o.id ? null : o.id;
+    changed();
+  });
+  $('legacy-mood').textContent = entry.mood == null ? '' : `旧形式の記録 　${labelOf(MOOD, entry.mood)}`;
+  $('exercise').value = entry.exercise ?? '';
+  $('daily-observation').value = entry.dailyObservation ?? '';
   chipRow($('event-chips'), EVENTS.map(e => ({ id: e, label: e })), o => entry.events.includes(o.id), o => {
     entry.events = entry.events.includes(o.id) ? entry.events.filter(e => e !== o.id) : [...entry.events, o.id];
     changed();
@@ -247,18 +274,26 @@ function renderComfort() {
   el.append(badge, body);
 }
 
-let saveTimer = null;
-function changed(rerender = true) {
+let saveRevision = 0;
+async function changed(rerender = true) {
   if (rerender) renderToday();
   else renderComfort();
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(saveEntry, 300);
-}
-async function saveEntry() {
-  entry.updatedAt = new Date().toISOString();
-  await db.put('entries', entry);
-  const t = new Date();
-  $('saved-msg').textContent = `${pad(t.getHours())}:${pad(t.getMinutes())} に保存しました`;
+  const revision = ++saveRevision;
+  const snapshot = structuredClone(entry);
+  snapshot.updatedAt = new Date().toISOString();
+  const status = $('saved-msg');
+  try {
+    await db.run('entries', 'readwrite', store => {
+      const request = store.get(snapshot.date);
+      request.onsuccess = () => {
+        snapshot.memoryRecorded = Boolean(request.result?.memoryRecorded || hasDayData(request.result) || hasDayData(snapshot));
+        store.put(snapshot);
+      };
+    });
+    if (revision === saveRevision && currentDate === snapshot.date) status.textContent = '保存しました';
+  } catch {
+    if (revision === saveRevision && currentDate === snapshot.date) status.textContent = '保存できませんでした。入力を確認して再度お試しください。';
+  }
 }
 
 function bindInputs() {
@@ -267,6 +302,8 @@ function bindInputs() {
   bindNum('hum', 'hum');
   bindNum('weight', 'weight');
   bindNum('night-motion', 'nightMotion');
+  bindNum('exercise', 'exercise');
+  bindNum('daily-observation', 'dailyObservation');
   $('memo').addEventListener('input', e => { entry.memo = e.target.value; changed(false); });
   $('entry-date').addEventListener('change', e => { if (e.target.value) loadDay(e.target.value); });
   $('prev-day').onclick = () => loadDay(shiftDate(currentDate, -1));
@@ -274,95 +311,9 @@ function bindInputs() {
 }
 
 // ===== 写真 =====
-function compressImage(file, maxSide = 1280) {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
-      const c = document.createElement('canvas');
-      c.width = Math.round(img.naturalWidth * scale);
-      c.height = Math.round(img.naturalHeight * scale);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      URL.revokeObjectURL(url);
-      c.toBlob(b => (b ? resolve(b) : reject(new Error('画像を変換できませんでした'))), 'image/jpeg', 0.85);
-    };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('画像を読み込めませんでした')); };
-    img.src = url;
-  });
-}
-
-async function addPhotos(files) {
-  const label = $('photo-label').value;
-  for (const f of files) {
-    const blob = await compressImage(f);
-    await db.put('photos', {
-      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-      date: currentDate, label, blob, addedAt: new Date().toISOString(),
-    });
-  }
-  renderPhotos();
-}
-
-const photoUrls = [];
-async function renderPhotos() {
-  photoUrls.splice(0).forEach(u => URL.revokeObjectURL(u));
-  const list = await db.photosOn(currentDate);
-  $('photos').replaceChildren(...list.map(p => {
-    const div = document.createElement('div');
-    div.className = 'photo';
-    const img = document.createElement('img');
-    const u = URL.createObjectURL(p.blob);
-    photoUrls.push(u);
-    img.src = u;
-    img.alt = `${p.label}の写真`;
-    const tag = document.createElement('span');
-    tag.className = 'tag';
-    tag.textContent = p.label;
-    const del = document.createElement('button');
-    del.type = 'button';
-    del.className = 'del';
-    del.textContent = '×';
-    del.setAttribute('aria-label', '写真を削除（もう一度押すと削除）');
-    del.onclick = async () => {
-      if (!del.dataset.armed) { del.dataset.armed = '1'; del.textContent = '消す?'; del.style.width = 'auto'; del.style.borderRadius = '8px'; return; }
-      await db.del('photos', p.id);
-      renderPhotos();
-    };
-    div.append(img, tag, del);
-    return div;
-  }));
-}
-
-// ===== きろく一覧 =====
 const signTotal = (e, positiveOnly) => ALL_SIGNS
   .filter(s => positiveOnly == null || s.positive === positiveOnly)
   .reduce((n, s) => n + (e.signs?.[s.id] || 0), 0);
-
-async function renderRecords() {
-  const entries = (await db.all('entries')).sort((a, b) => b.date.localeCompare(a.date));
-  const el = $('records');
-  if (!entries.length) { el.innerHTML = '<p class="empty">まだ記録がありません。「きょう」から記録しましょう。</p>'; return; }
-  el.replaceChildren(...entries.map(e => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'rec';
-    const mood = MOOD.find(m => m.id === e.mood)?.label;
-    const sleep = SLEEP.find(s => s.id === e.sleep)?.label;
-    const parts = [
-      `ご機嫌サイン ${signTotal(e, true)}回`,
-      signTotal(e, false) ? `警戒サイン ${signTotal(e, false)}回` : '',
-      sleep ? `寝姿：${sleep}` : '',
-      mood ? `印象：${mood}` : '',
-      e.events?.length ? e.events.join('・') : '',
-    ].filter(Boolean);
-    b.innerHTML = `<div class="d"></div><div class="s"></div>`;
-    b.querySelector('.d').textContent = longDate(e.date);
-    b.querySelector('.s').textContent = parts.join(' ／ ');
-    b.onclick = () => { showView('today'); loadDay(e.date); };
-    return b;
-  }));
-}
 
 // ===== グラフ =====
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -405,26 +356,26 @@ function showTip(evt, html) {
 const hideTip = () => { tip().hidden = true; };
 
 function drawChart(el, days, opts) {
-  const W = 600, H = 170, M = { l: 36, r: 8, t: 10, b: 24 };
+  const W = 450, H = 160, M = { l: opts.labels ? 108 : 42, r: 20, t: 12, b: 24 };
   const iw = W - M.l - M.r, ih = H - M.t - M.b;
   const vals = days.flatMap(opts.extent).filter(v => v != null);
   if (!vals.length) { el.innerHTML = `<p class="empty">${opts.empty}</p>`; return; }
   let lo = Math.min(...vals), hi = Math.max(...vals);
   if (opts.zero) lo = 0;
   if (opts.zone) { lo = Math.min(lo, opts.zone[0]); hi = Math.max(hi, opts.zone[1]); }
-  const ticks = niceTicks(lo, hi);
+  const ticks = opts.labels ? [...opts.labels.keys()].sort((a, b) => a - b) : niceTicks(lo, hi);
   const y0 = ticks[0], y1 = ticks[ticks.length - 1];
   const y = v => M.t + ih - ((v - y0) / (y1 - y0)) * ih;
   const bw = iw / days.length;
   const xc = i => M.l + bw * i + bw / 2;
 
-  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': opts.aria });
+  const svg = svgEl('svg', { viewBox: `0 0 ${W} ${H}`, role: 'group', 'aria-label': opts.aria });
   if (opts.zone) {
     svg.append(svgEl('rect', { class: 'zone', x: M.l, width: iw, y: y(opts.zone[1]), height: y(opts.zone[0]) - y(opts.zone[1]) }));
   }
   ticks.forEach(t => {
     svg.append(svgEl('line', { class: 'gridline', x1: M.l, x2: W - M.r, y1: y(t), y2: y(t) }));
-    svg.append(svgEl('text', { x: M.l - 6, y: y(t) + 4, 'text-anchor': 'end' }, t));
+    svg.append(svgEl('text', { x: M.l - 6, y: y(t) + 4, 'text-anchor': 'end' }, opts.labels?.get(t) ?? t));
   });
   const every = Math.max(1, Math.ceil(days.length / 7));
   days.forEach((d, i) => {
@@ -441,6 +392,15 @@ function drawChart(el, days, opts) {
     const col = svgEl('rect', { class: 'hover-col', x: M.l + bw * i, y: M.t, width: bw, height: ih });
     col.addEventListener('pointermove', e => showTip(e, `<b>${longDate(d.date)}</b><br>${opts.tip(d)}`));
     col.addEventListener('pointerleave', hideTip);
+    if (opts.extent(d).some(v => v != null)) {
+      col.setAttribute('tabindex', '0');
+      col.setAttribute('role', 'button');
+      col.setAttribute('aria-label', `${longDate(d.date)} ${opts.tip(d).replace(/<[^>]+>/g, ' ')}`);
+      col.onclick = () => showChartDay(d.date);
+      col.onkeydown = e => {
+        if (['Enter', ' '].includes(e.key)) { e.preventDefault(); showChartDay(d.date); }
+      };
+    }
     hoverLayer.append(col);
   });
   // 線や点の上でもツールチップが出るように、マークはポインターを通す
@@ -465,13 +425,23 @@ async function renderCharts() {
     const e = eMap.get(d), c = cMap.get(d);
     days.push({
       date: d,
-      signs: e ? signTotal(e, true) : null,
+      signs: ALL_SIGNS.some(s => s.positive && e?.signs?.[s.id] != null) ? signTotal(e, true) : null,
+      mood: e?.diaryMood ?? null,
+      health: e?.health ?? null,
+      humidity: c?.hum ?? e?.hum ?? null,
+      weight: e?.weight ?? null,
       motion: e?.nightMotion ?? null,
       avg: c?.avg ?? e?.temp ?? null,
       min: c?.min ?? null,
       max: c?.max ?? null,
     });
   }
+
+  renderResearch(days, eMap);
+  drawDiaryTrend('mood', days, '気持ちの印象', DIARY_MOOD);
+  drawDiaryTrend('health', days, '体調のようす', HEALTH);
+  drawDiaryTrend('humidity', days, '湿度', null, '%');
+  drawDiaryTrend('weight', days, '体重', null, 'g');
 
   drawChart($('chart-signs'), days, {
     aria: 'ご機嫌サインの回数の棒グラフ', empty: 'まだ記録がありません。', zero: true,
@@ -616,32 +586,44 @@ function download(name, content, type) {
 }
 const csvCell = v => {
   const s = v == null ? '' : String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  const cell = typeof v === 'string' && /^[\t\r\n ]*[=+@-]/.test(s) ? "'" + s : s;
+  return /[",\r\n]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell;
 };
 
 async function exportCsv() {
   const [entries, climate, photos] = await Promise.all([db.all('entries'), db.all('climate'), db.all('photos')]);
   const cMap = new Map(climate.map(c => [c.date, c]));
   const photoCount = photos.reduce((m, p) => m.set(p.date, (m.get(p.date) || 0) + 1), new Map());
-  const dates = [...new Set([...entries.map(e => e.date), ...climate.map(c => c.date)])].sort();
+  const dates = [...new Set([...entries.map(e => e.date), ...climate.map(c => c.date), ...photoCount.keys()])].sort();
   const eMap = new Map(entries.map(e => [e.date, e]));
   const head = ['日付', ...ALL_SIGNS.map(s => s.label), 'ご機嫌サイン合計', '警戒サイン合計', '寝姿', '食欲', 'うんち', '体重g',
-    '夜の動き検知', '飼い主の印象(1-5)', 'できごと', '温度(手入力)', '湿度(手入力)', '温度平均', '温度最低', '温度最高', '湿度平均', '写真枚数', 'メモ'];
+    '夜の動き検知', '飼い主の印象(1-5)', 'できごと', '温度(手入力)', '湿度(手入力)', '温度平均', '温度最低', '温度最高', '湿度平均', '写真・動画数', 'メモ', '気持ちの印象', '体調の評価', 'へやんぽ分', '日別観察分', '温湿度サンプル数'];
   const rows = dates.map(d => {
     const e = eMap.get(d) || blankEntry(d);
     const c = cMap.get(d);
     const f1 = v => (v == null ? '' : v.toFixed(1));
-    return [d, ...ALL_SIGNS.map(s => e.signs[s.id] || 0), signTotal(e, true), signTotal(e, false),
+    const observed = positive => ALL_SIGNS.some(s => s.positive === positive && e.signs?.[s.id] != null);
+    return [d, ...ALL_SIGNS.map(s => e.signs?.[s.id]), observed(true) ? signTotal(e, true) : '', observed(false) ? signTotal(e, false) : '',
       SLEEP.find(s => s.id === e.sleep)?.label || '', APPETITE.find(a => a.id === e.appetite)?.label || '',
       POOP.find(p => p.id === e.poop)?.label || '', e.weight, e.nightMotion, e.mood, e.events.join('・'),
       e.temp, e.hum, f1(c?.avg), f1(c?.min), f1(c?.max), c?.hum == null ? '' : Math.round(c.hum),
-      photoCount.get(d) || 0, e.memo].map(csvCell).join(',');
+      photoCount.get(d) || 0, e.memo, labelOf(DIARY_MOOD, e.diaryMood), labelOf(HEALTH, e.health), e.exercise, e.dailyObservation, c?.samples].map(csvCell).join(',');
   });
   download(`pon-kiroku-${todayStr()}.csv`, '﻿' + [head.join(','), ...rows].join('\n'), 'text/csv');
 }
 
-const blobToDataUrl = blob => new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(blob); });
-const dataUrlToBlob = async url => (await fetch(url)).blob();
+const blobToDataUrl = blob => new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(reader.result);
+  reader.onerror = () => reject(reader.error);
+  reader.readAsDataURL(blob);
+});
+const dataUrlToBlob = async url => {
+  if (typeof url !== 'string' || !/^data:(?:image\/|video\/|application\/octet-stream|;)/i.test(url)) {
+    throw new Error('写真・動画データの形式が正しくありません');
+  }
+  return (await fetch(url)).blob();
+};
 
 async function exportBackup() {
   const out = $('backup-result');
@@ -649,27 +631,38 @@ async function exportBackup() {
   const [entries, climate, photos] = await Promise.all([db.all('entries'), db.all('climate'), db.all('photos')]);
   const photoData = [];
   for (const p of photos) photoData.push({ ...p, blob: undefined, dataUrl: await blobToDataUrl(p.blob) });
-  const json = JSON.stringify({ app: 'pon-kimochi', version: 1, exportedAt: new Date().toISOString(), settings, entries, climate, photos: photoData });
+  const json = JSON.stringify({ app: 'pon-kimochi', version: 2, exportedAt: new Date().toISOString(), settings, entries, climate, photos: photoData });
   download(`pon-backup-${todayStr()}.json`, json, 'application/json');
-  out.textContent = `記録 ${entries.length}日分、写真 ${photos.length}枚をバックアップしました。`;
+  out.textContent = `記録 ${entries.length}日分、写真・動画 ${photos.length}件をバックアップしました。`;
 }
 
 async function restoreBackup(file) {
   const out = $('backup-result');
   try {
     const data = JSON.parse(await file.text());
-    if (data.app !== 'pon-kimochi') throw new Error('このアプリのバックアップではありません');
-    await db.putMany('entries', data.entries || []);
-    await db.putMany('climate', data.climate || []);
+    if (data.app !== 'pon-kimochi' || ![1, 2].includes(data.version)) throw new Error('このアプリのバックアップではありません');
     const photos = [];
     for (const p of data.photos || []) {
       const { dataUrl, ...rest } = p;
       photos.push({ ...rest, blob: await dataUrlToBlob(dataUrl) });
     }
-    await db.putMany('photos', photos);
+    const database = await db.open();
+    await new Promise((resolve, reject) => {
+      const tx = database.transaction(['entries', 'climate', 'photos'], 'readwrite');
+      tx.oncomplete = resolve;
+      tx.onabort = () => reject(tx.error || new Error('データ形式が正しくありません'));
+      try {
+        for (const [store, values] of Object.entries({ entries: data.entries || [], climate: data.climate || [], photos })) {
+          for (const value of values) tx.objectStore(store).put(value);
+        }
+      } catch {
+        tx.abort();
+      }
+    });
     if (data.settings) { settings = { ...DEFAULT_SETTINGS, ...data.settings }; saveSettings(); renderSettings(); }
-    out.textContent = `記録 ${(data.entries || []).length}日分、写真 ${photos.length}枚を戻しました（同じ日の記録は上書き）。`;
-    loadDay(currentDate);
+    out.textContent = `記録 ${(data.entries || []).length}日分、写真・動画 ${photos.length}件を戻しました（同じ日の記録は上書き）。`;
+    await loadDay(currentDate);
+    if (!$('view-settings').hidden) await renderExtras();
   } catch (e) {
     out.textContent = `戻せませんでした：${e.message}`;
   }
@@ -679,6 +672,7 @@ async function restoreBackup(file) {
 const SETTING_INPUTS = { 'set-cmin': 'cmin', 'set-cmax': 'cmax', 'set-cold': 'cold', 'set-hot': 'hot', 'set-hmin': 'hmin', 'set-hmax': 'hmax' };
 function renderSettings() {
   for (const [id, key] of Object.entries(SETTING_INPUTS)) $(id).value = settings[key];
+  $('model-url').value = settings.modelUrl || '';
 }
 function bindSettings() {
   for (const [id, key] of Object.entries(SETTING_INPUTS)) {
@@ -691,34 +685,43 @@ function bindSettings() {
   }
   $('csv-input').addEventListener('change', e => { if (e.target.files[0]) importCsv(e.target.files[0]); e.target.value = ''; });
   $('export-csv').onclick = exportCsv;
-  $('export-backup').onclick = exportBackup;
+  $('export-backup').onclick = async () => {
+    try { await exportBackup(); }
+    catch { $('backup-result').textContent = 'バックアップを作成できませんでした。'; }
+  };
   $('restore-input').addEventListener('change', e => { if (e.target.files[0]) restoreBackup(e.target.files[0]); e.target.value = ''; });
 }
 
 // ===== 画面の切りかえ =====
 function showView(name) {
   document.querySelectorAll('.view').forEach(v => { v.hidden = v.id !== `view-${name}`; });
-  document.querySelectorAll('.tabbar button').forEach(b => b.classList.toggle('active', b.dataset.view === name));
+  document.querySelectorAll('.tabbar button').forEach(b => {
+    const active = b.dataset.view === name;
+    b.classList.toggle('active', active);
+    if (active) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  });
   hideTip();
-  if (name === 'records') renderRecords();
+  if (name === 'today') renderHome();
+  if (name === 'album') renderAlbum();
+  if (name === 'settings') renderExtras();
   if (name === 'charts') renderCharts();
   window.scrollTo(0, 0);
 }
 
 // ===== はじめに =====
 async function init() {
-  $('photo-label').replaceChildren(...PHOTO_LABELS.map(l => new Option(l, l)));
+  bindDiary();
   document.querySelectorAll('.tabbar button').forEach(b => { b.onclick = () => showView(b.dataset.view); });
   document.querySelectorAll('.seg').forEach(b => { b.onclick = () => { chartRange = Number(b.dataset.range); renderCharts(); }; });
-  $('photo-input').addEventListener('change', e => { addPhotos([...e.target.files]); e.target.value = ''; });
   bindInputs();
   bindSettings();
   renderSettings();
   try {
     await loadDay(todayStr());
+    showView('today');
   } catch (e) {
     document.querySelector('main').insertAdjacentHTML('afterbegin',
       `<div class="card"><b>データを保存できません。</b><p class="hint">プライベートブラウズを使っていないか確かめてください。（${e.message}）</p></div>`);
   }
 }
-init();

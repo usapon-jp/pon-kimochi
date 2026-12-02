@@ -1,61 +1,111 @@
 <!doctype html>
-<html lang="ja">
+<html lang="ja" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#6b4a3a">
-  <title>ぽんちゃんの気持ちアプリ</title>
+  <meta name="theme-color" content="#fbf3e6">
+  <title>ぽんちゃん日記</title>
   <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header class="topbar">
-    <h1>ぽんちゃんの気持ちアプリ</h1>
-    <p class="sub">しあわせ日記</p>
+    <h1>ぽんちゃん日記</h1>
+
   </header>
 
   <main>
     <!-- きょう -->
     <section id="view-today" class="view">
+      <div class="diary-home">
+        <div id="home-photo" class="home-photo"></div>
+        <div class="home-actions">
+          <button data-go="records" data-focus="photo-input"><img src="assets/diary/camera.png" alt="">記録する</button>
+          <button data-go="records" data-focus="memo"><img src="assets/diary/memo.png" alt="">日記を書く</button>
+          <button data-go="charts"><img src="assets/diary/room.png" alt="">変化を見る</button>
+        </div>
+        <section class="card"><h2>今日のようす</h2><div id="today-summary"></div></section>
+        <section class="card"><h2>最新の記録</h2><div id="latest-record"></div></section>
+      </div>
+    </section>
+
+    <section id="view-records" class="view" hidden>
+      <h2 class="screen-title">記録する</h2>
       <div class="date-row">
         <button type="button" class="icon-btn" id="prev-day" aria-label="前の日">‹</button>
         <input type="date" id="entry-date">
         <button type="button" class="icon-btn" id="next-day" aria-label="次の日">›</button>
       </div>
 
+      <section class="card">
+        <h2 class="illustrated-heading"><img src="assets/diary/camera.png" alt="">写真・動画の観察</h2>
+        <div class="btn-row">
+          <label class="btn">撮影・選択<input type="file" accept="image/*,video/*" id="photo-input" class="file-control"></label>
+          <label class="btn ghost">カメラ<input type="file" accept="image/*" capture="environment" id="camera-input" class="file-control"></label>
+          <label class="btn ghost">動画を撮る<input type="file" accept="video/*" capture="environment" id="video-input" class="file-control"></label>
+        </div>
+        <p class="hint" id="media-status" role="status"></p>
+        <div id="observation-form" hidden>
+          <div id="media-preview"></div>
+          <div class="grid2">
+            <label>撮影日時<input id="captured-at" type="datetime-local"></label>
+            <label>観察時間（秒）<input id="observation-seconds" type="number" min="0" step="any"></label>
+          </div>
+          <div class="ai-panel">
+            <button class="btn ghost" type="button" id="analyze-photo">AIで分析</button>
+            <p id="ai-result" role="status"></p>
+          </div>
+          <label class="stack">確認した行動・姿勢<select id="photo-label" required></select></label>
+          <label class="stack">判定を修正した理由<input id="correction-reason"></label>
+          <label class="stack">補足メモ<textarea id="observation-note" rows="2"></textarea></label>
+          <label class="stack">アルバム分類<select id="media-category"></select></label>
+          <div class="btn-row">
+            <button class="btn" type="button" id="save-photo">観察を保存</button>
+            <button class="btn ghost" type="button" id="cancel-photo">閉じる</button>
+          </div>
+        </div>
+        <div class="photos" id="photos"></div>
+      </section>
+      <div class="card">
+        <h2 class="illustrated-heading"><img src="assets/diary/memo.png" alt="">日記</h2>
+        <textarea id="memo" aria-label="日記本文" rows="4" placeholder="気づいたこと、いつもと違ったこと"></textarea>
+      </div>
       <div id="comfort" class="card comfort"></div>
 
       <div class="card">
-        <h2>ご機嫌サイン</h2>
+        <h2 class="illustrated-heading"><img src="assets/diary/happy.png" alt="">ご機嫌サイン</h2>
         <p class="hint">見かけたらタップして回数を数えます（長押し・右クリックで1つ減らす）</p>
         <div id="signs"></div>
       </div>
 
       <div class="card">
-        <h2>いちばん多かった寝姿</h2>
+        <h2 class="illustrated-heading"><img src="assets/diary/rest.png" alt="">いちばん多かった寝姿</h2>
         <div class="chips" id="sleep-chips"></div>
       </div>
 
       <div class="card">
-        <h2>温度・湿度（温湿度計を見て入力）</h2>
+        <h2 class="illustrated-heading"><img src="assets/diary/temperature.png" alt="">温度・湿度（温湿度計を見て入力）</h2>
         <div class="grid2">
           <label>温度 ℃<input type="number" step="0.1" inputmode="decimal" id="temp"></label>
-          <label>湿度 %<input type="number" step="1" inputmode="numeric" id="hum"></label>
+          <label><span class="illustrated-heading"><img src="assets/diary/humidity.png" alt="">湿度 %</span><input type="number" step="1" inputmode="numeric" id="hum"></label>
         </div>
         <p class="hint" id="climate-note"></p>
       </div>
 
       <div class="card">
-        <h2>体調のようす</h2>
-        <div class="field-label">食欲</div>
+        <h2 class="illustrated-heading"><img src="assets/diary/weight.png" alt="">体調のようす</h2>
+        <div class="chips" id="health-chips"></div>
+        <div class="field-label illustrated-heading"><img src="assets/diary/appetite.png" alt="">食欲</div>
         <div class="chips" id="appetite-chips"></div>
-        <div class="field-label">うんち</div>
+        <div class="field-label illustrated-heading"><img src="assets/diary/poop.png" alt="">うんち</div>
         <div class="chips" id="poop-chips"></div>
         <label class="stack">体重 g（量った日だけ）<input type="number" step="1" inputmode="numeric" id="weight"></label>
       </div>
 
       <div class="card">
-        <h2>カメラの記録</h2>
+        <h2 class="illustrated-heading"><img src="assets/diary/room.png" alt="">活動の記録</h2>
+        <label class="stack">へやんぽ（分）<input type="number" min="0" step="any" inputmode="decimal" id="exercise"></label>
+        <label class="stack">その日の行動観察時間（分）<input type="number" min="0" step="any" inputmode="decimal" id="daily-observation"></label>
         <label class="stack">夜（0〜6時）の動き検知の回数
           <input type="number" min="0" step="1" inputmode="numeric" id="night-motion">
         </label>
@@ -63,60 +113,75 @@
       </div>
 
       <div class="card">
-        <h2>きょうのできごと</h2>
+        <h2 class="illustrated-heading"><img src="assets/diary/curious.png" alt="">きょうのできごと</h2>
         <div class="chips multi" id="event-chips"></div>
       </div>
 
       <div class="card">
-        <h2>飼い主から見たきょうのポンちゃん</h2>
+        <h2>気持ちの印象</h2>
         <div class="chips" id="mood-chips"></div>
-      </div>
-
-      <div class="card">
-        <h2>写真</h2>
-        <p class="hint">姿勢を選んでおくと、あとで姿勢判定AIの学習データになります。</p>
-        <div class="photo-add">
-          <select id="photo-label" aria-label="写真の姿勢"></select>
-          <label class="btn">写真を追加<input type="file" accept="image/*" id="photo-input" multiple hidden></label>
-        </div>
-        <div class="photos" id="photos"></div>
-      </div>
-
-      <div class="card">
-        <h2>メモ</h2>
-        <textarea id="memo" rows="4" placeholder="気づいたこと、いつもと違ったこと"></textarea>
+        <p class="hint" id="legacy-mood"></p>
       </div>
 
       <p class="saved" id="saved-msg" aria-live="polite"></p>
     </section>
 
-    <!-- きろく -->
-    <section id="view-records" class="view" hidden>
-      <div class="card">
-        <h2>これまでの記録</h2>
-        <div id="records"></div>
+    <section id="view-album" class="view" hidden>
+      <h2 class="screen-title">アルバム</h2>
+      <label class="stack">表示する分類<select id="album-filter"></select></label>
+      <div id="album-month" class="date-row" hidden>
+        <button class="icon-btn" id="previous-month" aria-label="前の月">‹</button>
+        <strong id="month-title"></strong>
+        <button class="icon-btn" id="following-month" aria-label="次の月">›</button>
       </div>
+      <div id="calendar"></div>
+      <div id="album-content"></div>
     </section>
 
     <!-- グラフ -->
     <section id="view-charts" class="view" hidden>
+      <h2 class="screen-title">変化を見る</h2>
       <div class="range-row" role="group" aria-label="表示する期間">
-        <button type="button" class="seg" data-range="14">2週間</button>
-        <button type="button" class="seg" data-range="30">1か月</button>
+        <button type="button" class="seg" data-range="7">7日間</button>
+        <button type="button" class="seg" data-range="30">30日間</button>
+        <button type="button" class="seg" data-range="90">90日間</button>
         <button type="button" class="seg" data-range="0">ぜんぶ</button>
       </div>
+      <div class="card"><h2>気持ちの変化</h2><div class="chart" id="chart-mood"></div></div>
+      <div class="card"><h2>体調の変化</h2><div class="chart" id="chart-health"></div></div>
+      <section class="card" id="chart-day" hidden></section>
+      <div class="card"><h2>湿度の変化（%）</h2><div class="chart" id="chart-humidity"></div></div>
+      <div class="card"><h2>体重の変化（g）</h2><div class="chart" id="chart-weight"></div></div>
       <div class="card"><h2>ご機嫌サインの回数（うれしい・リラックス・好奇心）</h2><div class="chart" id="chart-signs"></div></div>
       <div class="card"><h2>部屋の温度（平均と最低〜最高）</h2><div class="chart" id="chart-temp"></div></div>
       <div class="card"><h2>夜の動き検知の回数</h2><div class="chart" id="chart-motion"></div></div>
+      <details class="card">
+        <summary>研究用の比較</summary>
+        <p class="hint">同じ日の観察を組み合わせます。必要な記録がそろった日だけを表示します。</p>
+        <h3>へやんぽと観察した行動</h3><div id="exercise-comparison"></div>
+        <h3>寝姿とその日の室温</h3><div id="pose-comparison"></div>
+      </details>
       <div class="tooltip" id="tooltip" hidden></div>
     </section>
 
     <!-- せってい -->
     <section id="view-settings" class="view" hidden>
+      <h2 class="screen-title">その他</h2>
+      <section class="card">
+        <h2>思い出ポイント</h2><p id="points"></p>
+        <p class="hint">記録した日につき 1 pt。気持ちや体調の評価と関係なくたまります。</p>
+      </section>
+      <details class="card" id="behavior-guide"><summary>行動図鑑 <span id="guide-count"></span></summary><div id="guide-tiles"></div></details>
+      <details class="card" id="ai-settings">
+        <summary>AIの設定</summary>
+        <label class="stack">Teachable Machine の画像モデルURL<input id="model-url" type="url" placeholder="https://teachablemachine.withgoogle.com/models/…/"></label>
+        <p class="hint">モデルを読み込み、この端末で画像を分類します。動画は画面に表示したフレームを分析します。</p>
+        <p class="hint" id="model-status" role="status"></p>
+      </details>
       <div class="card">
         <h2>温湿度計のデータを取り込む</h2>
         <p class="hint">SwitchBotアプリで温湿度計の記録をCSVで書き出して、ここで選びます。日ごとの平均・最低・最高を計算します。</p>
-        <label class="btn">CSVを選ぶ<input type="file" accept=".csv,text/csv" id="csv-input" hidden></label>
+        <label class="btn">CSVを選ぶ<input type="file" accept=".csv,text/csv" id="csv-input" class="file-control"></label>
         <p class="hint" id="csv-result" aria-live="polite"></p>
       </div>
 
@@ -137,9 +202,10 @@
         <h2>データの書き出し・バックアップ</h2>
         <p class="hint">記録はこの端末の中だけに保存されています。週に1回はバックアップしましょう。</p>
         <div class="btn-row">
-          <button type="button" class="btn" id="export-csv">記録をCSVで書き出す</button>
-          <button type="button" class="btn" id="export-backup">バックアップ（写真つき）</button>
-          <label class="btn ghost">バックアップから戻す<input type="file" accept=".json,application/json" id="restore-input" hidden></label>
+          <button type="button" class="btn" id="export-csv">日別データCSV</button>
+          <button type="button" class="btn ghost" id="export-observations">写真・動画の観察CSV</button>
+          <button type="button" class="btn" id="export-backup">バックアップ（写真・動画つき）</button>
+          <label class="btn ghost">バックアップから戻す<input type="file" accept=".json,application/json" id="restore-input" class="file-control"></label>
         </div>
         <p class="hint" id="backup-result" aria-live="polite"></p>
       </div>
@@ -147,12 +213,14 @@
   </main>
 
   <nav class="tabbar" aria-label="画面の切りかえ">
-    <button type="button" data-view="today" class="active">きょう</button>
-    <button type="button" data-view="records">きろく</button>
-    <button type="button" data-view="charts">グラフ</button>
-    <button type="button" data-view="settings">せってい</button>
+    <button type="button" data-view="today" class="active"><img src="assets/diary/happy.png" alt="">きょう</button>
+    <button type="button" data-view="records"><img src="assets/diary/camera.png" alt="">記録</button>
+    <button type="button" data-view="album"><img src="assets/diary/photo.png" alt="">アルバム</button>
+    <button type="button" data-view="charts"><img src="assets/diary/room.png" alt="">グラフ</button>
+    <button type="button" data-view="settings"><img src="assets/diary/memo.png" alt="">その他</button>
   </nav>
 
   <script src="app.js"></script>
+  <script src="diary.js"></script>
 </body>
 </html>

@@ -115,7 +115,7 @@ main { max-width: 640px; margin: 0 auto; padding: 12px 16px; }
   font-size: 22px; line-height: 1; cursor: pointer;
 }
 
-input[type="number"], input[type="date"], textarea, select {
+input[type="number"], input[type="date"], input[type="datetime-local"], input[type="url"], input[type="text"], input:not([type]), textarea, select {
   width: 100%;
   font: inherit;
   color: var(--ink);
@@ -239,3 +239,91 @@ label.stack { display: block; margin-top: 10px; }
   font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
 }
 .tabbar button.active { color: var(--brand); }
+
+/* ぽんちゃん日記 */
+:root {
+  --bg: #fbf3e6;
+  --surface: #fffaf0;
+  --surface-2: #f3e7d5;
+  --ink: #523622;
+  --ink-2: #67472e;
+  --ink-3: #775840;
+  --line: #e9d7bd;
+  --brand: #895632;
+  --chip-on: #895632;
+  --series-signs: #a86325;
+  --series-motion: #668051;
+  --series-temp: #477995;
+  --grid: #e7d8c1;
+  --radius: 20px;
+}
+body {
+  background-image: radial-gradient(ellipse at 50% 0, #fffdf8, transparent 36rem);
+  font-family: "Hiragino Maru Gothic ProN", "Hiragino Sans", system-ui, sans-serif;
+}
+.topbar { text-align: center; background: transparent; color: var(--ink); padding-bottom: 2px; }
+.topbar h1 { font-size: clamp(25px, 7vw, 35px); letter-spacing: .08em; }
+main { max-width: 620px; padding-top: 14px; }
+.card { box-shadow: 0 3px 12px #6b482608; }
+.card h2 { font-size: 16px; letter-spacing: .04em; }
+.screen-title { text-align: center; letter-spacing: .08em; margin: 4px 0 16px; font-size: 21px; }
+.home-photo { border-radius: 28px; overflow: hidden; background: #f6e7ce; }
+.home-photo > img { width: 100%; max-height: 55vh; object-fit: contain; display: block; }
+.home-empty { padding: 22px 12px 12px; display: grid; justify-items: center; }
+.home-empty img { width: min(190px, 52%); border-radius: 24px; }
+.home-empty p { color: var(--ink-2); }
+.home-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin: 14px 0; }
+.home-actions button, .media-tile, .date-link, .calendar-grid button {
+  font: inherit; color: var(--ink); cursor: pointer;
+}
+.home-actions button { border: 1px solid #e9d1ac; border-radius: 18px; padding: 8px 3px; background: #f9e4b8; }
+.home-actions button:nth-child(2) { background: #f5dcd3; }
+.home-actions button:nth-child(3) { background: #e6ebd2; }
+.home-actions img { display: block; width: 57px; max-width: 100%; margin: 0 auto 4px; border-radius: 12px; }
+.tabbar button { padding: 5px 0 4px; line-height: 1.35; }
+.tabbar button img { display: block; width: 29px; height: 25px; object-fit: cover; border-radius: 8px; margin: 0 auto 2px; }
+.tabbar button.active { background: #f6e4c9; }
+.tabbar button:focus-visible, .home-actions button:focus-visible, .date-link:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+.date-link { background: none; border: none; text-align: left; padding: 6px 0; min-height: 40px; font-weight: 700; }
+.diary-note { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0; }
+#latest-record > .card, #chart-day > .card { padding: 0; border: 0; margin: 0; box-shadow: none; }
+#album-filter { margin-bottom: 14px; }
+#album-month { justify-content: space-between; }
+.calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; text-align: center; margin: 8px 0 16px; }
+.calendar-grid button { position: relative; background: var(--surface); border: 1px solid var(--line); min-height: 42px; border-radius: 10px; }
+.calendar-grid button[aria-pressed="true"] { background: #f8e2ae; border-color: var(--brand); }
+.calendar-grid button[data-record]::after { content: ""; position: absolute; bottom: 4px; left: calc(50% - 2px); width: 4px; height: 4px; border-radius: 50%; background: var(--brand); }
+.calendar-grid button[data-record="health"]::after { background: #477995; }
+.ai-panel { background: #e8f1f3; padding: 12px; border-radius: 14px; margin: 12px 0; }
+.ai-panel p { margin: 6px 0 0; overflow-wrap: anywhere; }
+#media-preview img, #media-preview video { width: 100%; max-height: 52vh; object-fit: contain; background: var(--surface-2); border-radius: 12px; }
+#observation-form .btn-row { margin-top: 12px; }
+.media-tile { display: block; width: 100%; min-height: 100%; border: 0; padding: 0; background: none; }
+.diary-media video { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: #624c40; }
+.media-tile span { display: block; font-size: 12px; padding: 4px 5px; overflow-wrap: anywhere; }
+.diary-media .del { width: auto; min-width: 26px; min-height: 26px; padding-inline: 4px; }
+#points { font-size: 26px; font-weight: 700; margin: 0; color: var(--brand); }
+details summary { cursor: pointer; font-weight: 700; }
+#guide-count { float: right; color: var(--brand); }
+#guide-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.guide-tile { display: grid; justify-items: center; text-align: center; background: #f8edda; border-radius: 12px; font-size: 13px; padding: 6px 2px; overflow-wrap: anywhere; }
+.guide-tile img { width: min(66px, 95%); border-radius: 8px; }
+.guide-tile small { color: var(--ink-3); }
+.guide-tile[data-found="false"] img { opacity: .42; }
+.trend-line { stroke: #ad6c35; stroke-width: 2; pointer-events: none; }
+.trend-dot { fill: #b77434; stroke: var(--surface); stroke-width: 1.5; pointer-events: none; }
+.hover-col[role="button"] { cursor: pointer; }
+.hover-col:focus-visible { outline: none; stroke: var(--brand); stroke-width: 1; }
+.grid2 > label { min-width: 0; }
+input, select, textarea { max-width: 100%; }
+.hint:empty { display: none; }
+.research-table { width: 100%; border-collapse: collapse; text-align: start; font-size: 13px; }
+.research-table th, .research-table td { text-align: start; padding: 5px 7px; border-bottom: 1px solid var(--line); }
+.home-photo > video { display: block; width: 100%; max-height: 55vh; }
+
+.illustrated-heading { display: flex; align-items: center; gap: 7px; }
+.illustrated-heading img { width: 27px; aspect-ratio: 1; object-fit: cover; border-radius: 7px; }
+.file-control { position: absolute; width: 1px; height: 1px; padding: 0; opacity: 0; }
+label.btn:focus-within { outline: 2px solid var(--brand); outline-offset: 2px; }
+.date-row > input { min-width: 0; }
+.date-row > button { flex-shrink: 0; }
