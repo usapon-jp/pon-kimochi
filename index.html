@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#6b4a3a">
+  <title>ぽんちゃんの気持ちアプリ</title>
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>ぽんちゃんの気持ちアプリ</h1>
+    <p class="sub">しあわせ日記</p>
+  </header>
+
+  <main>
+    <!-- きょう -->
+    <section id="view-today" class="view">
+      <div class="date-row">
+        <button type="button" class="icon-btn" id="prev-day" aria-label="前の日">‹</button>
+        <input type="date" id="entry-date">
+        <button type="button" class="icon-btn" id="next-day" aria-label="次の日">›</button>
+      </div>
+
+      <div id="comfort" class="card comfort"></div>
+
+      <div class="card">
+        <h2>ご機嫌サイン</h2>
+        <p class="hint">見かけたらタップして回数を数えます（長押し・右クリックで1つ減らす）</p>
+        <div id="signs"></div>
+      </div>
+
+      <div class="card">
+        <h2>いちばん多かった寝姿</h2>
+        <div class="chips" id="sleep-chips"></div>
+      </div>
+
+      <div class="card">
+        <h2>温度・湿度（温湿度計を見て入力）</h2>
+        <div class="grid2">
+          <label>温度 ℃<input type="number" step="0.1" inputmode="decimal" id="temp"></label>
+          <label>湿度 %<input type="number" step="1" inputmode="numeric" id="hum"></label>
+        </div>
+        <p class="hint" id="climate-note"></p>
+      </div>
+
+      <div class="card">
+        <h2>体調のようす</h2>
+        <div class="field-label">食欲</div>
+        <div class="chips" id="appetite-chips"></div>
+        <div class="field-label">うんち</div>
+        <div class="chips" id="poop-chips"></div>
+        <label class="stack">体重 g（量った日だけ）<input type="number" step="1" inputmode="numeric" id="weight"></label>
+      </div>
+
+      <div class="card">
+        <h2>カメラの記録</h2>
+        <label class="stack">夜（0〜6時）の動き検知の回数
+          <input type="number" min="0" step="1" inputmode="numeric" id="night-motion">
+        </label>
+        <p class="hint">人が寝ている時間だけ数えると、ほぼポンちゃんだけの動きになります。</p>
+      </div>
+
+      <div class="card">
+        <h2>きょうのできごと</h2>
+        <div class="chips multi" id="event-chips"></div>
+      </div>
+
+      <div class="card">
+        <h2>飼い主から見たきょうのポンちゃん</h2>
+        <div class="chips" id="mood-chips"></div>
+      </div>
+
+      <div class="card">
+        <h2>写真</h2>
+        <p class="hint">姿勢を選んでおくと、あとで姿勢判定AIの学習データになります。</p>
+        <div class="photo-add">
+          <select id="photo-label" aria-label="写真の姿勢"></select>
+          <label class="btn">写真を追加<input type="file" accept="image/*" id="photo-input" multiple hidden></label>
+        </div>
+        <div class="photos" id="photos"></div>
+      </div>
+
+      <div class="card">
+        <h2>メモ</h2>
+        <textarea id="memo" rows="4" placeholder="気づいたこと、いつもと違ったこと"></textarea>
+      </div>
+
+      <p class="saved" id="saved-msg" aria-live="polite"></p>
+    </section>
+
+    <!-- きろく -->
+    <section id="view-records" class="view" hidden>
+      <div class="card">
+        <h2>これまでの記録</h2>
+        <div id="records"></div>
+      </div>
+    </section>
+
+    <!-- グラフ -->
+    <section id="view-charts" class="view" hidden>
+      <div class="range-row" role="group" aria-label="表示する期間">
+        <button type="button" class="seg" data-range="14">2週間</button>
+        <button type="button" class="seg" data-range="30">1か月</button>
+        <button type="button" class="seg" data-range="0">ぜんぶ</button>
+      </div>
+      <div class="card"><h2>ご機嫌サインの回数（うれしい・リラックス・好奇心）</h2><div class="chart" id="chart-signs"></div></div>
+      <div class="card"><h2>部屋の温度（平均と最低〜最高）</h2><div class="chart" id="chart-temp"></div></div>
+      <div class="card"><h2>夜の動き検知の回数</h2><div class="chart" id="chart-motion"></div></div>
+      <div class="tooltip" id="tooltip" hidden></div>
+    </section>
+
+    <!-- せってい -->
+    <section id="view-settings" class="view" hidden>
+      <div class="card">
+        <h2>温湿度計のデータを取り込む</h2>
+        <p class="hint">SwitchBotアプリで温湿度計の記録をCSVで書き出して、ここで選びます。日ごとの平均・最低・最高を計算します。</p>
+        <label class="btn">CSVを選ぶ<input type="file" accept=".csv,text/csv" id="csv-input" hidden></label>
+        <p class="hint" id="csv-result" aria-live="polite"></p>
+      </div>
+
+      <div class="card">
+        <h2>快適温度の目安</h2>
+        <p class="hint">獣医さんや本で確かめて、ポンちゃんに合わせて直してください。</p>
+        <div class="grid2">
+          <label>快適 下限 ℃<input type="number" step="0.5" id="set-cmin"></label>
+          <label>快適 上限 ℃<input type="number" step="0.5" id="set-cmax"></label>
+          <label>寒すぎ注意 ℃<input type="number" step="0.5" id="set-cold"></label>
+          <label>暑すぎ注意 ℃<input type="number" step="0.5" id="set-hot"></label>
+          <label>湿度 下限 %<input type="number" step="1" id="set-hmin"></label>
+          <label>湿度 上限 %<input type="number" step="1" id="set-hmax"></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>データの書き出し・バックアップ</h2>
+        <p class="hint">記録はこの端末の中だけに保存されています。週に1回はバックアップしましょう。</p>
+        <div class="btn-row">
+          <button type="button" class="btn" id="export-csv">記録をCSVで書き出す</button>
+          <button type="button" class="btn" id="export-backup">バックアップ（写真つき）</button>
+          <label class="btn ghost">バックアップから戻す<input type="file" accept=".json,application/json" id="restore-input" hidden></label>
+        </div>
+        <p class="hint" id="backup-result" aria-live="polite"></p>
+      </div>
+    </section>
+  </main>
+
+  <nav class="tabbar" aria-label="画面の切りかえ">
+    <button type="button" data-view="today" class="active">きょう</button>
+    <button type="button" data-view="records">きろく</button>
+    <button type="button" data-view="charts">グラフ</button>
+    <button type="button" data-view="settings">せってい</button>
+  </nav>
+
+  <script src="app.js"></script>
+</body>
+</html>
