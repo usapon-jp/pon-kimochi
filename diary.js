@@ -517,7 +517,7 @@ async function renderExtras() {
   const found = BEHAVIORS.filter(b => labels.has(b.label) ||
     values.some(d => (d.signs?.[b.id] || 0) > 0 || d.sleep === b.id));
   $('guide-count').textContent = `${found.length} / ${BEHAVIORS.length}`;
-  const icons = { relax: 'rest', happy: 'happy', curious: 'curious', appetite: 'appetite', alert: 'room' };
+  const icons = { relax: 'rest', happy: 'happy', curious: 'curious', appetite: 'appetite', alert: 'room', marking: 'room' };
   $('guide-tiles').replaceChildren(...BEHAVIORS.map(b => {
     const discovered = found.includes(b);
     const tile = node('div', '', 'guide-tile');

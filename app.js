@@ -22,6 +22,9 @@ const SIGN_GROUPS = [
     { id: 'freeze', label: '固まる', note: '動かず耳ピン' },
     { id: 'kick', label: '後ろ足キック', note: '後ろを向いて蹴る' },
   ] },
+  { key: 'marking', label: 'マーキング', positive: null, signs: [
+    { id: 'chinning', label: 'あごすり', note: '物にあごをこすりつける' },
+  ] },
 ];
 const SLEEP = [
   { id: 'flop', label: 'フロップ（横倒し）' },
